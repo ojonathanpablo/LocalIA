@@ -68,6 +68,8 @@ Nenhum componente de interface chama `LanguageModel` diretamente. Nenhuma tool a
 
 Se uma rodada voltar sem texto e sem `tool-call`, o `ToolLoop` repete automaticamente até duas vezes com uma instrução curta; um eventual prefácio antigo não é aceito como resposta final. Se continuar vazia, o `ConversationManager` destrói a sessão, registra uma mensagem de erro (`isError`) e pede para o usuário enviar novamente. A próxima mensagem abre uma sessão nova a partir dos pares bem-sucedidos, sem reinjetar o erro.
 
+O prompt e os dois `llms.txt` proíbem pedir confirmação por texto: o modelo deve chamar `create_invoice`, `update_invoice` ou `delete_invoice` diretamente, e o cartão de confirmação é responsabilidade da interface. Como reforço, se o modelo responder só com um pedido de confirmação sem ter chamado nenhuma tool de escrita, o `ToolLoop` repete até duas vezes com um lembrete explícito para chamar a tool adequada. O texto incorreto de confirmação é descartado antes da nova tentativa.
+
 ## Tools e determinismo
 
 As tools de cada contexto são criadas por `createInvoiceToolRegistry({ context, service })` e usam os mesmos descritores de campo que o formulário e a tabela.

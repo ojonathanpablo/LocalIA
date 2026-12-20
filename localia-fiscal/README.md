@@ -92,7 +92,7 @@ A IA local é pequena, então o projeto reduz o espaço de decisão:
 - quando o usuário cita o número de uma nota, o assistente deve usar `find_invoice_by_number` para descobrir o `id`; ele é instruído a nunca pedir um id ao usuário;
 - o `InvoiceService` recalcula os campos derivados e rejeita campos calculados, números inválidos e números duplicados;
 - a documentação de cada contexto é curta, com campos, defaults, nomes exatos das tools, regras de decisão e exemplos;
-- cada `llms.txt` tem cerca de 890–970 tokens estimados; com a política base, o prompt de sistema fica em torno de 1.350–1.450 tokens, bem abaixo do limite de 30 mil;
+- cada `llms.txt` tem cerca de 950–970 tokens estimados; com a política base, o prompt de sistema fica em torno de 1.400–1.520 tokens, bem abaixo do limite de 30 mil;
 - o histórico enviado ao modelo é limitado às últimas 20 mensagens;
 - o loop de tools tem limite de seis rodadas e transforma exceções em erros estruturados para o modelo corrigir o rumo;
 - respostas de escrita só são confirmadas ao usuário depois que o sistema pergunta e ele autoriza.
@@ -111,7 +111,7 @@ localia-fiscal/
 │  ├─ shared/               # DOM, formatação e Markdown sanitizado
 │  ├─ app.js                # composição das dependências
 │  └─ main.js               # entrada da aplicação
-├─ tests/                   # 65 testes unitários e de integração
+├─ tests/                   # 66 testes unitários e de integração
 └─ docs/                    # arquitetura, decisões e captura de tela
 ```
 

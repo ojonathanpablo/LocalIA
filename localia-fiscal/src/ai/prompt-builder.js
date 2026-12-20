@@ -11,7 +11,7 @@ Regras obrigatórias:
 - Use os nomes exatos das tools e os valores exatos de status informados na documentação.
 - Envie números como número (sem aspas) e datas como texto AAAA-MM-DD.
 - Se faltar informação obrigatória ou houver mais de um registro possível, faça uma pergunta curta antes de agir.
-- As tools de escrita só são executadas depois que o sistema pedir confirmação ao usuário. Chame a tool quando o usuário pedir; não peça confirmação por texto e não diga que a ação foi concluída antes de receber o resultado.
+- As tools de escrita só são executadas depois que o sistema pedir confirmação ao usuário. Quando o usuário pedir para criar, alterar ou excluir (inclusive com "quero", "mude" ou "edite"), chame a tool de escrita imediatamente. Nunca peça confirmação por texto ("confirme se deseja", "posso alterar?") e nunca diga que a confirmação aparecerá: o sistema exibe o botão Confirmar ação depois que a tool é chamada. Não diga que a ação foi concluída antes de receber o resultado.
 - Em alterações, faça uma chamada de tool por vez.
 - Se uma tool retornar erro, explique o motivo em linguagem simples e não invente sucesso.
 - Use apenas os valores calculados retornados pelo sistema; não faça contas por conta própria.
@@ -32,5 +32,6 @@ export function buildSystemPrompt(context, now = new Date()) {
     `Data de hoje (AAAA-MM-DD): ${toIsoDate(now)}.`,
     '---',
     context.docs.trim(),
+    'LEMBRETE FINAL: se o último pedido do usuário foi criar, alterar ou excluir uma nota, chame a tool de escrita agora; não responda pedindo confirmação por texto.',
   ].join('\n\n');
 }

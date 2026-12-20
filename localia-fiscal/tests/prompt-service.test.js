@@ -42,12 +42,15 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Data de hoje (AAAA-MM-DD): 2026-12-19.');
     expect(prompt).toContain(nfe.docs.trim());
     expect(prompt).not.toContain(nfse.docs.trim().slice(0, 80));
+    expect(prompt).toContain(
+      'LEMBRETE FINAL: se o último pedido do usuário foi criar, alterar ou excluir',
+    );
   });
 
   it('mantém o prompt de sistema bem abaixo do orçamento de 30 mil tokens', () => {
     for (const context of [nfe, nfse]) {
       const prompt = buildSystemPrompt(context, new Date(2026, 11, 19, 12));
-      expect(prompt.length).toBeLessThan(6000);
+      expect(prompt.length).toBeLessThan(6500);
     }
   });
 });

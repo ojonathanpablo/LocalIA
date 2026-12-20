@@ -225,4 +225,44 @@ describe('ToolLoop', () => {
     expect(session.inputs).toHaveLength(3);
     warningSpy.mockRestore();
   });
+
+  it('força a tool de escrita quando o modelo só pede confirmação em texto', async () => {
+    const { service, registry, adapter } = setup();
+    const session = new ScriptedSession([
+      [
+        {
+          type: 'text',
+          value:
+            'Vou alterar o valor dos produtos da nota 1008 para 2600. Por favor, confirme se deseja prosseguir.',
+        },
+      ],
+      [
+        {
+          type: 'tool-call',
+          value: {
+            callId: 'c8',
+            name: 'update_invoice',
+            arguments: { id: 'nfe-008', changes: { valorProdutos: 2600 } },
+          },
+        },
+      ],
+      [{ type: 'text', value: 'Alteração realizada.' }],
+    ]);
+    const confirm = vi.fn(async () => true);
+
+    const result = await new ToolLoop({ registry, adapter }).run(
+      session,
+      'Quero alterar o valor dos produtos da nota 1008 para 2600.',
+      { requestConfirmation: confirm },
+    );
+
+    expect(session.inputs).toHaveLength(3);
+    expect(session.inputs[1]).toContain('Chame agora a tool de escrita adequada');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(result).toEqual({
+      text: 'Alteração realizada.',
+      toolsUsed: [{ name: 'update_invoice', ok: true }],
+    });
+    expect(service.getById('nfe-008').valorProdutos).toBe(2600);
+  });
 });

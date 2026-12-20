@@ -13,6 +13,14 @@
 const EMPTY_RESPONSE_NUDGE =
   'Sua resposta anterior veio vazia. Responda agora à minha última pergunta em texto. Se precisar consultar os dados, chame uma ferramenta; não retorne uma resposta vazia.';
 
+const CONFIRMATION_REQUEST_PATTERN =
+  /\b(?:confirme|confirma|confirmar|confirmação)\b|\b(?:posso|podemos|deseja|quer)\b[^.!?\n]{0,60}\b(?:alterar|excluir|deletar|mudar|criar|prosseguir)\b/i;
+
+const CONFIRMATION_REQUEST_NUDGE =
+  'Você pediu confirmação em texto, mas isso não cria a confirmação do sistema. Não escreva mais pedido de confirmação. Chame agora a tool de escrita adequada (create_invoice, update_invoice ou delete_invoice) com os dados que o usuário já informou. O sistema exibirá o cartão Confirmar ação.';
+
+const MAX_CONFIRMATION_NUDGES = 2;
+
 /**
  * Converte a resposta da Prompt API em uma lista de blocos de conteúdo.
  * @param {unknown} response - Resposta de session.prompt().
@@ -64,6 +72,7 @@ export class ToolLoop {
     let answer = '';
     /** @type {UsedTool[]} */
     const toolsUsed = [];
+    let confirmationNudges = 0;
 
     for (let round = 0; round < this.#maxRounds; round += 1) {
       const content = await this.#promptUntilContent(session, input, signal);
@@ -71,19 +80,36 @@ export class ToolLoop {
         .filter((item) => item.type === 'text')
         .map((item) => String(item.value ?? '').trim())
         .filter(Boolean);
-
-      if (textBlocks.length > 0) {
-        const chunk = textBlocks.join('\n').trim();
-        answer = answer ? `${answer}\n\n${chunk}` : chunk;
-      }
-
       const calls = content
         .filter((item) => item.type === 'tool-call' && item.value)
         .map((item) => item.value);
+      const roundText = textBlocks.join('\n').trim();
+      const candidateAnswer = roundText
+        ? answer
+          ? `${answer}\n\n${roundText}`
+          : roundText
+        : answer;
+      const attemptedMutation = toolsUsed.some(
+        (tool) => this.#registry.getDefinition(tool.name)?.mutates === true,
+      );
+
+      if (
+        calls.length === 0 &&
+        roundText &&
+        !attemptedMutation &&
+        confirmationNudges < MAX_CONFIRMATION_NUDGES &&
+        CONFIRMATION_REQUEST_PATTERN.test(roundText)
+      ) {
+        confirmationNudges += 1;
+        input = CONFIRMATION_REQUEST_NUDGE;
+        continue;
+      }
+
+      if (roundText) answer = candidateAnswer;
 
       if (calls.length === 0) {
         // Sem texto nesta rodada, não devolva apenas um prefácio antigo como se fosse a resposta final.
-        return { text: textBlocks.length > 0 ? answer : '', toolsUsed };
+        return { text: roundText ? answer : '', toolsUsed };
       }
 
       const toolResponses = [];
