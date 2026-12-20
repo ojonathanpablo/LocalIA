@@ -139,11 +139,38 @@ export class ConversationManager extends EventTarget {
       });
 
       const answer = stripFormattingLabel(result.text).trim();
+      if (!answer) {
+        this.#discardSession(state);
+        const notice = [
+          '⚠️ **O modelo local não retornou texto desta vez**',
+          '',
+          'A sessão foi reiniciada para a próxima tentativa. Envie a pergunta novamente; o histórico anterior foi preservado.',
+        ];
+        if (result.toolsUsed.length > 0) {
+          notice.push(
+            '',
+            'Se alguma alteração foi confirmada, confira a tabela antes de repetir a operação.',
+          );
+        }
+        state.messages.push({
+          id: this.#newMessageId(),
+          role: 'assistant',
+          text: notice.join('\n'),
+          createdAt: this.#now().toISOString(),
+          ...(result.toolsUsed.length > 0
+            ? { tools: [...new Set(result.toolsUsed.map((tool) => tool.name))] }
+            : {}),
+          isError: true,
+        });
+        this.#store.save(state.context, state.messages);
+        return false;
+      }
+
       /** @type {import('./conversation-store.js').ChatMessage} */
       const assistantMessage = {
         id: this.#newMessageId(),
         role: 'assistant',
-        text: answer || 'Não consegui gerar uma resposta. Tente reformular a pergunta.',
+        text: answer,
         createdAt: this.#now().toISOString(),
         ...(result.toolsUsed.length > 0
           ? { tools: [...new Set(result.toolsUsed.map((tool) => tool.name))] }
@@ -199,6 +226,21 @@ export class ConversationManager extends EventTarget {
     const state = this.#getState(contextId);
     if (state.busy) return false;
 
+    this.#discardSession(state);
+    state.messages = [];
+    state.pendingConfirmation = null;
+    state.status = '';
+    this.#store.clear(state.context);
+    this.#emit(contextId);
+    return true;
+  }
+
+  /**
+   * Encerra a sessão viva do modelo para que a próxima mensagem seja recriada a partir do histórico.
+   * @param {ConversationState} state - Estado interno do contexto.
+   * @returns {void}
+   */
+  #discardSession(state) {
     try {
       state.session?.destroy?.();
     } catch (error) {
@@ -207,12 +249,6 @@ export class ConversationManager extends EventTarget {
 
     state.session = null;
     state.sessionPromise = null;
-    state.messages = [];
-    state.pendingConfirmation = null;
-    state.status = '';
-    this.#store.clear(state.context);
-    this.#emit(contextId);
-    return true;
   }
 
   /**

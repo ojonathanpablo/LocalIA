@@ -20,6 +20,7 @@ A versão do GitHub Pages é estática e não precisa de instalação. As tabela
 - **Assistente em pop-up:** um botão flutuante abre a conversa sobre a tabela; o pop-up fecha por ×, Esc ou clique no fundo. A tabela usa a largura inteira da página.
 - **CRUD pela interface ou pelo chat:** os dois caminhos passam pelo mesmo `InvoiceService` e pelas mesmas validações.
 - **IA com acesso aos dados por tools:** `list_invoices`, `find_invoice_by_number`, `get_invoice`, `create_invoice`, `update_invoice` e `delete_invoice`.
+- **Respostas vazias tratadas:** o loop repete automaticamente; se o modelo continuar sem devolver texto, a sessão é reiniciada e o chat pede para enviar a mensagem novamente, sem contaminar o histórico.
 - **Confirmação antes de alterar:** criar, editar e excluir propostos pela IA só são executados depois de um clique em “Confirmar ação”.
 - **Duas conversas isoladas:** trocar de contexto não mistura mensagens; voltar restaura a conversa e a sessão daquele contexto.
 - **Persistência:** dados e conversas ficam no `localStorage` e sobrevivem a um recarregamento da página.
@@ -110,7 +111,7 @@ localia-fiscal/
 │  ├─ shared/               # DOM, formatação e Markdown sanitizado
 │  ├─ app.js                # composição das dependências
 │  └─ main.js               # entrada da aplicação
-├─ tests/                   # 61 testes unitários e de integração
+├─ tests/                   # 65 testes unitários e de integração
 └─ docs/                    # arquitetura, decisões e captura de tela
 ```
 

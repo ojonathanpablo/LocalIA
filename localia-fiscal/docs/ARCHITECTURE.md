@@ -66,6 +66,8 @@ Nenhum componente de interface chama `LanguageModel` diretamente. Nenhuma tool a
 8. O modelo é chamado novamente. O ciclo repete até não existirem chamadas de tool ou até o limite de seis rodadas.
 9. A resposta final em texto é higienizada (inclusive um eventual rótulo `markdown` no começo) e persistida como mensagem do assistente.
 
+Se uma rodada voltar sem texto e sem `tool-call`, o `ToolLoop` repete automaticamente até duas vezes com uma instrução curta; um eventual prefácio antigo não é aceito como resposta final. Se continuar vazia, o `ConversationManager` destrói a sessão, registra uma mensagem de erro (`isError`) e pede para o usuário enviar novamente. A próxima mensagem abre uma sessão nova a partir dos pares bem-sucedidos, sem reinjetar o erro.
+
 ## Tools e determinismo
 
 As tools de cada contexto são criadas por `createInvoiceToolRegistry({ context, service })` e usam os mesmos descritores de campo que o formulário e a tabela.

@@ -180,4 +180,49 @@ describe('ToolLoop', () => {
       new ToolLoop({ registry, adapter, maxRounds: 1 }).run(repetitive, 'oi'),
     ).rejects.toThrow(/limite de rodadas/);
   });
+
+  it('repete automaticamente quando o modelo devolve uma resposta vazia', async () => {
+    const { registry, adapter } = setup();
+    const session = new ScriptedSession([[], [{ type: 'text', value: 'Há 2 NF-e canceladas.' }]]);
+
+    const result = await new ToolLoop({ registry, adapter }).run(session, 'Quais canceladas?');
+
+    expect(result).toEqual({ text: 'Há 2 NF-e canceladas.', toolsUsed: [] });
+    expect(session.inputs).toHaveLength(2);
+    expect(session.inputs[1]).toContain('resposta anterior veio vazia');
+  });
+
+  it('repete quando a resposta final fica vazia depois de executar uma tool', async () => {
+    const { registry, adapter } = setup();
+    const session = new ScriptedSession([
+      [
+        { type: 'text', value: 'Vou consultar.' },
+        {
+          type: 'tool-call',
+          value: { callId: 'c7', name: 'list_invoices', arguments: { status: 'cancelada' } },
+        },
+      ],
+      [],
+      [{ type: 'text', value: 'Há 2 NF-e canceladas.' }],
+    ]);
+
+    const result = await new ToolLoop({ registry, adapter }).run(session, 'Quais canceladas?');
+
+    expect(result.text).toBe('Vou consultar.\n\nHá 2 NF-e canceladas.');
+    expect(result.toolsUsed).toEqual([{ name: 'list_invoices', ok: true }]);
+    expect(session.inputs).toHaveLength(3);
+    expect(session.inputs[2]).toContain('resposta anterior veio vazia');
+  });
+
+  it('devolve texto vazio depois de esgotar as tentativas automáticas', async () => {
+    const { registry, adapter } = setup();
+    const session = new ScriptedSession([[], [], []]);
+    const warningSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const result = await new ToolLoop({ registry, adapter }).run(session, 'Quais canceladas?');
+
+    expect(result).toEqual({ text: '', toolsUsed: [] });
+    expect(session.inputs).toHaveLength(3);
+    warningSpy.mockRestore();
+  });
 });

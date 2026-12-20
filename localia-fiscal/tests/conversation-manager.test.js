@@ -275,4 +275,37 @@ describe('ConversationManager', () => {
     expect(lastMessage?.text).toContain('1. Abra chrome://flags/#prompt-api-tool-use.');
     errorSpy.mockRestore();
   });
+
+  it('reinicia a sessão e permite tentar de novo quando o modelo devolve só respostas vazias', async () => {
+    const promptService = createFakePromptService();
+    const createSession = promptService.createSession.bind(promptService);
+    promptService.createSession = vi.fn(async (context, options) => {
+      const session = await createSession(context, options);
+      if (promptService.sessions.length === 1) session.prompt = vi.fn(async () => []);
+      return session;
+    });
+    const { manager } = createHarness({ promptService });
+    const warningSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await manager.sendMessage('nfe', 'Quais NF-e estão canceladas?')).toBe(false);
+    const firstSession = promptService.sessions[0].session;
+    expect(firstSession.prompt).toHaveBeenCalledTimes(3);
+    expect(firstSession.destroy).toHaveBeenCalledOnce();
+
+    const afterFailure = manager.getConversation('nfe');
+    expect(afterFailure.busy).toBe(false);
+    expect(afterFailure.messages).toHaveLength(2);
+    expect(afterFailure.messages.at(-1)?.isError).toBe(true);
+    expect(afterFailure.messages.at(-1)?.text).toMatch(/não retornou texto/i);
+
+    expect(await manager.sendMessage('nfe', 'Quais NF-e estão canceladas?')).toBe(true);
+    expect(promptService.creates).toHaveLength(2);
+    expect(promptService.creates[1].history).toEqual([]);
+    expect(promptService.sessions).toHaveLength(2);
+    expect(manager.getConversation('nfe').messages).toHaveLength(4);
+    expect(manager.getConversation('nfe').messages.at(-1)?.text).toBe(
+      'Resposta NF-e: Quais NF-e estão canceladas?',
+    );
+    warningSpy.mockRestore();
+  });
 });

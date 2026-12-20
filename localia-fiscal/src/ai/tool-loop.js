@@ -10,6 +10,9 @@
  * @property {UsedTool[]} toolsUsed - Tools chamadas durante a resposta.
  */
 
+const EMPTY_RESPONSE_NUDGE =
+  'Sua resposta anterior veio vazia. Responda agora à minha última pergunta em texto. Se precisar consultar os dados, chame uma ferramenta; não retorne uma resposta vazia.';
+
 /**
  * Converte a resposta da Prompt API em uma lista de blocos de conteúdo.
  * @param {unknown} response - Resposta de session.prompt().
@@ -28,6 +31,7 @@ export class ToolLoop {
   #registry;
   #adapter;
   #maxRounds;
+  #maxEmptyRetries;
 
   /**
    * Cria o executor de tool loops.
@@ -35,11 +39,13 @@ export class ToolLoop {
    * @param {import('./tool-registry.js').ToolRegistry} options.registry - Tools do contexto ativo.
    * @param {import('./language-model-adapter.js').LanguageModelAdapter} options.adapter - Adaptador do LanguageModel.
    * @param {number} [options.maxRounds=6] - Limite de rodadas de ferramentas.
+   * @param {number} [options.maxEmptyRetries=2] - Quantas vezes repetir uma resposta vazia antes de desistir.
    */
-  constructor({ registry, adapter, maxRounds = 6 }) {
+  constructor({ registry, adapter, maxRounds = 6, maxEmptyRetries = 2 }) {
     this.#registry = registry;
     this.#adapter = adapter;
     this.#maxRounds = maxRounds;
+    this.#maxEmptyRetries = maxEmptyRetries;
   }
 
   /**
@@ -60,15 +66,15 @@ export class ToolLoop {
     const toolsUsed = [];
 
     for (let round = 0; round < this.#maxRounds; round += 1) {
-      const response = await this.#prompt(session, input, signal);
-      const content = normalizeResponse(response);
+      const content = await this.#promptUntilContent(session, input, signal);
       const textBlocks = content
         .filter((item) => item.type === 'text')
         .map((item) => String(item.value ?? '').trim())
         .filter(Boolean);
 
       if (textBlocks.length > 0) {
-        answer += `${answer ? '\n\n' : ''}${textBlocks.join('\n')}`.trim();
+        const chunk = textBlocks.join('\n').trim();
+        answer = answer ? `${answer}\n\n${chunk}` : chunk;
       }
 
       const calls = content
@@ -76,7 +82,8 @@ export class ToolLoop {
         .map((item) => item.value);
 
       if (calls.length === 0) {
-        return { text: answer, toolsUsed };
+        // Sem texto nesta rodada, não devolva apenas um prefácio antigo como se fosse a resposta final.
+        return { text: textBlocks.length > 0 ? answer : '', toolsUsed };
       }
 
       const toolResponses = [];
@@ -104,6 +111,32 @@ export class ToolLoop {
     throw new Error(
       'O assistente atingiu o limite de rodadas de ferramentas sem concluir a resposta.',
     );
+  }
+
+  /**
+   * Chama o modelo e repete com uma instrução curta quando vier uma resposta sem texto e sem tool.
+   * @param {any} session - Sessão do LanguageModel.
+   * @param {any} input - Texto ou array de mensagens.
+   * @param {AbortSignal | undefined} signal - Sinal opcional.
+   * @returns {Promise<Array<Record<string, any>>>} Blocos de conteúdo não vazios.
+   */
+  async #promptUntilContent(session, input, signal) {
+    let currentInput = input;
+
+    for (let attempt = 0; attempt <= this.#maxEmptyRetries; attempt += 1) {
+      const response = await this.#prompt(session, currentInput, signal);
+      const content = normalizeResponse(response);
+      const hasText = content.some(
+        (item) => item.type === 'text' && String(item.value ?? '').trim().length > 0,
+      );
+      const hasToolCall = content.some((item) => item.type === 'tool-call' && item.value);
+
+      if (hasText || hasToolCall) return content;
+      if (attempt < this.#maxEmptyRetries) currentInput = EMPTY_RESPONSE_NUDGE;
+    }
+
+    console.warn('A Prompt API devolveu uma resposta vazia após as tentativas automáticas.');
+    return [];
   }
 
   /**
