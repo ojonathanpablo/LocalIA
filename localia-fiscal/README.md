@@ -4,6 +4,12 @@ Estudo de um assistente fiscal **local** para duas tabelas fictícias: **NF-e** 
 
 O projeto une uma interface de consulta e CRUD com a **Prompt API nativa do Chrome**, usando **tools** para a IA consultar, filtrar, criar, editar e excluir registros reais da tabela ativa. Cada contexto tem sua própria documentação (`llms.txt`), sua própria sessão de IA e sua própria conversa persistida.
 
+## Demo publicada
+
+**Acesse:** https://ojonathanpablo.github.io/LocalIA/
+
+A versão do GitHub Pages é estática e não precisa de instalação. As tabelas, os filtros e o CRUD funcionam em qualquer navegador moderno. O assistente de IA depende da Prompt API do Google Chrome e das flags explicadas abaixo; em outros navegadores o app mostra o diagnóstico com o que verificar.
+
 > **Projeto de estudo.** Todos os dados são fictícios. A aplicação não emite documentos fiscais, não acessa a SEFAZ e não substitui nenhum sistema fiscal real.
 
 ![Tabela do LocalIA Fiscal em largura total, com o botão que abre o assistente em pop-up](docs/screenshot.webp)
@@ -49,6 +55,8 @@ npm run typecheck     # TypeScript sobre JSDoc (@ts-check)
 npm run format:check  # Prettier
 npm run build         # build de produção em dist/
 ```
+
+O build de produção usa o caminho `/LocalIA/` para funcionar no GitHub Pages. O servidor de desenvolvimento continua na raiz. O deploy é feito pelo workflow [deploy-pages.yml](../.github/workflows/deploy-pages.yml) a cada push na branch `main`.
 
 ## Como testar
 
